@@ -6,8 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    # GANTI ke URL repo GitHub lo
-    repoURL: https://github.com/OWNER/REPO.git
+    repoURL: https://github.com/thartavocks/simple-app.git
     targetRevision: main
     path: k8s
   destination:
