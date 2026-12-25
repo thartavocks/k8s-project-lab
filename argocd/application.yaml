@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: simple-app
+  namespace: argocd
+spec:
+  project: default
+  source:
+    # GANTI ke URL repo GitHub lo
+    repoURL: https://github.com/OWNER/REPO.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: simple-app
+  syncPolicy:
+    automated:
+      prune: true      # resource yang dihapus dari Git ikut dihapus di cluster
+      selfHeal: true   # perubahan manual di cluster dibalikin sesuai Git
+    syncOptions:
+      - CreateNamespace=true
