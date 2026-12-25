@@ -12,5 +12,5 @@ resources:
 # Jangan ubah format barisnya (CI pakai sed).
 images:
   - name: simple-api
-    newName: ghcr.io/OWNER/REPO
-    newTag: latest
+    newName: ghcr.io/thartavocks/simple-app
+    newTag: sha-78f2402
