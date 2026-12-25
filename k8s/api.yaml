@@ -19,6 +19,8 @@ spec:
           ports:
             - containerPort: 3000
           env:
+            - name: APP_VERSION
+              value: "v2"
             - name: PGHOST
               value: postgres
             - name: PGPORT
