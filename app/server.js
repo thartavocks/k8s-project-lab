@@ -51,6 +51,13 @@ app.get("/todos", async (req, res) => {
   res.json(rows);
 });
 
+app.get("/stats", async (req, res) => {
+  const { rows } = await pool.query(
+    "SELECT count(*)::int AS total, count(*) FILTER (WHERE done)::int AS done FROM todos"
+  );
+  res.json({ ...rows[0], pod: process.env.HOSTNAME, version: VERSION });
+});
+
 app.post("/todos", async (req, res) => {
   const { title } = req.body || {};
   if (!title) return res.status(400).json({ error: "title wajib diisi" });
