@@ -14,6 +14,7 @@ spec:
     namespace: simple-app
   syncPolicy:
     automated:
+      enabled: true    # ditulis eksplisit biar kalau ke-disable dari UI, apply ulang bakal nyalain lagi
       prune: true      # resource yang dihapus dari Git ikut dihapus di cluster
       selfHeal: true   # perubahan manual di cluster dibalikin sesuai Git
     syncOptions:
