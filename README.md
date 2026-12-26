@@ -1,126 +1,109 @@
 # simple-app
 
-Todo API (Node.js + Express) + Postgres di Kubernetes (k3s di Civo), dengan CI/CD GitOps dan autoscaling (HPA).
+Todo API (Node.js + Postgres) di Kubernetes (k3s, Civo) dengan **GitOps**, **autoscaling**, dan **monitoring**.
 
 ```
-git push (app/) ──► GitHub Actions ──► build image ──► push ke GHCR
-                                   └─► update tag di k8s/kustomization.yaml (commit bot)
+push app/ ─► GitHub Actions ─► build image ─► GHCR
+                           └─► update tag di k8s/ ─┐
+push k8s/ ─────────────────────────────────────────┤
+                                                   ▼
+                              Argo CD (cek Git tiap 60 detik) ─► cluster
                                                    │
-Argo CD (di cluster) ◄── polling repo tiap ~3 menit ┘ ──► sync k8s/ ke cluster
-                                                            │
-                                     HPA ──► atur jumlah pod simple-api (2–10) sesuai CPU
+                    HPA (2–10 pod) ◄── CPU ──── Prometheus ──► Grafana
 ```
 
-## Struktur
+## Isi repo
 
-```
-app/                       # source code API + Dockerfile
-k8s/                       # manifest Kubernetes (Kustomize) — INI yang dibaca Argo CD
-├── kustomization.yaml     #   daftar resource + image/tag (tag di-update CI)
-├── namespace.yaml
-├── postgres.yaml          #   Secret + Service + StatefulSet (PVC 5Gi)
-├── api.yaml               #   Deployment + Service simple-api (tanpa `replicas`, diatur HPA)
-└── hpa.yaml               #   HorizontalPodAutoscaler simple-api
-loadtest/loadgen.yaml      # generator beban buat tes HPA (apply manual, bukan bagian Argo CD)
-argocd/application.yaml    # definisi Application Argo CD (path: k8s, auto-sync + prune + selfHeal)
-.github/workflows/ci.yaml  # CI: build + push image, update tag di k8s/
-chart/                     # WIP: versi Helm chart — BELUM dipakai (Argo CD & CI masih ke k8s/)
-```
+| Folder / file | Fungsi |
+|---|---|
+| `app/` | Kode API + Dockerfile. Ada `/metrics` buat Prometheus |
+| `k8s/` | Manifest app (Kustomize). **Ini yang di-deploy Argo CD** |
+| `k8s/dashboards/` | Dashboard Grafana (JSON → ConfigMap) |
+| `monitoring/` | Setelan Helm chart kube-prometheus-stack |
+| `argocd/` | Definisi Application Argo CD + patch polling |
+| `loadtest/` | Generator beban buat tes HPA (manual, bukan GitOps) |
+| `chart/` | WIP: versi Helm chart app ini, **belum dipakai** |
 
-## Alur deploy
+## Cara ubah sesuatu
 
-| Yang diubah | CI jalan? | Yang terjadi |
+| Mau ubah | Edit | Hasil |
 |---|---|---|
-| `app/**` (kode) | ✅ | Build image `sha-<commit>` → bot update `newTag` di `k8s/kustomization.yaml` → Argo CD rolling update |
-| `k8s/**` (manifest) | ❌ | Argo CD langsung apply pakai image yang ada |
-| `.github/workflows/ci.yaml` | ✅ | CI jalan buat ngetes workflow |
-| Lainnya (README, `chart/`, `loadtest/`) | ❌ | Nggak ada efek ke cluster |
+| Kode API | `app/` | CI build image baru → Argo CD deploy |
+| Env, resource, Service | `k8s/api.yaml` | Argo CD langsung deploy |
+| Batas autoscaling | `k8s/hpa.yaml` | Argo CD langsung deploy |
+| Dashboard | `k8s/dashboards/simple-api.json` | Grafana reload otomatis |
+| Setelan monitoring | `monitoring/kube-prometheus-stack-values.yaml` | Argo CD sync ulang stack |
 
-- Argo CD cek repo tiap ~3 menit. Mau langsung: klik **Refresh** di UI, atau
-  ```powershell
-  kubectl -n argocd annotate application simple-app argocd.argoproj.io/refresh=normal --overwrite
-  ```
-- Perubahan manual di cluster (`kubectl edit/scale/delete`) bakal dibalikin Argo CD (selfHeal). Ubah lewat Git.
-- Rollback: `git revert <commit>` lalu push.
+Aturan: **ubah lewat Git, bukan `kubectl edit`** — Argo CD (selfHeal) bakal balikin perubahan manual.
+Rollback: `git revert <commit>` lalu push.
+
+## Akses (port-forward)
+
+```powershell
+$env:KUBECONFIG = "<path-kubeconfig>"   # jangan taruh kubeconfig di repo ini
+
+kubectl -n simple-app port-forward svc/simple-api 3000:80        # API      http://localhost:3000
+kubectl -n argocd     port-forward svc/argocd-server 8080:443    # Argo CD  https://localhost:8080
+kubectl -n monitoring port-forward svc/kps-grafana 3001:80       # Grafana  http://localhost:3001
+kubectl -n monitoring port-forward svc/kps-prometheus 9090:9090  # Prometheus http://localhost:9090
+kubectl -n simple-app exec -it postgres-0 -- psql -U app -d appdb   # Database
+```
+
+<details>
+<summary>Password login</summary>
+
+```powershell
+# Argo CD (user: admin)
+$p = kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}"
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))
+
+# Grafana (user: admin) — dari Secret buatan sendiri, nggak ada di Git
+$p = kubectl -n monitoring get secret grafana-admin -o jsonpath="{.data.admin-password}"
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))
+```
+</details>
 
 ## API
 
-| Method | Path          | Fungsi                              |
-|--------|---------------|-------------------------------------|
-| GET    | `/`           | info app, versi (`APP_VERSION`), nama pod |
-| GET    | `/stats`      | jumlah todo total & done + nama pod |
-| GET    | `/livez`      | liveness (proses hidup)             |
-| GET    | `/healthz`    | readiness (cek DB)                  |
-| GET    | `/todos`      | list todo                           |
-| POST   | `/todos`      | tambah `{"title":".."}`             |
-| PATCH  | `/todos/:id`  | toggle done                         |
-| DELETE | `/todos/:id`  | hapus                               |
-
-## Akses
-
-Set kubeconfig dulu (file kubeconfig **jangan** ditaruh di repo ini):
-```powershell
-$env:KUBECONFIG = "<path-ke-kubeconfig>"
-```
-
-**API**
-```powershell
-kubectl -n simple-app port-forward svc/simple-api 3000:80
-Invoke-RestMethod http://localhost:3000/
-Invoke-RestMethod http://localhost:3000/todos -Method Post -ContentType "application/json" -Body '{"title":"halo"}'
-```
-
-**Postgres** (user `app`, db `appdb`)
-```powershell
-# tanpa port-forward
-kubectl -n simple-app exec -it postgres-0 -- psql -U app -d appdb
-
-# atau lewat port-forward (pakai port lain kalau 5432 lokal kepakai)
-kubectl -n simple-app port-forward svc/postgres 5433:5432
-psql -h 127.0.0.1 -p 5433 -U app -d appdb
-```
-
-**Shell ke pod API** (image Alpine → pakai `sh`, bukan `bash`)
-```powershell
-kubectl -n simple-app exec -it deploy/simple-api -- sh
-```
-
-**Argo CD UI**
-```powershell
-kubectl -n argocd port-forward svc/argocd-server 8080:443   # buka https://localhost:8080, user: admin
-$p = kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}"
-[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))
-```
+| Endpoint | Fungsi |
+|---|---|
+| `GET /` | Info app, versi, nama pod |
+| `GET /stats` | Jumlah todo total & selesai |
+| `GET/POST /todos` | List / tambah todo `{"title":"..."}` |
+| `PATCH/DELETE /todos/:id` | Toggle selesai / hapus |
+| `GET /healthz`, `/livez` | Health check (dipakai Kubernetes) |
+| `GET /metrics` | Metrics Prometheus |
 
 ## Autoscaling (HPA)
 
-Setelan di [`k8s/hpa.yaml`](k8s/hpa.yaml):
+Pod ditambah kalau rata-rata CPU **> 50% dari `requests.cpu` (50m)**, min 2, max 10, turun lagi setelah 60 detik sepi.
 
-| Setting | Nilai | Arti |
-|---|---|---|
-| `minReplicas` / `maxReplicas` | 2 / 10 | batas jumlah pod |
-| `averageUtilization` | 50% | dari `requests.cpu` (50m) → scale up kalau rata-rata > 25m per pod |
-| `scaleDown.stabilizationWindowSeconds` | 60 | nunggu 60 detik sebelum scale down (default 300) |
-
-Rumus: `replica = ceil(replica_sekarang × CPU_sekarang / target)`.
-Butuh metrics-server (bawaan k3s) dan `resources.requests.cpu` di Deployment.
-
-**Tes HPA**
 ```powershell
-# terminal 1 — pantau
-kubectl -n simple-app get hpa simple-api -w
+kubectl -n simple-app get hpa simple-api -w        # pantau
+kubectl apply  -f .\loadtest\loadgen.yaml          # kasih beban
+kubectl delete -f .\loadtest\loadgen.yaml          # stop beban
+```
 
-# terminal 2 — kasih beban
-kubectl apply -f .\loadtest\loadgen.yaml
-kubectl -n simple-app top pods
-kubectl -n simple-app describe hpa simple-api   # liat Events: alasan scale
+## Monitoring
 
-# selesai — matiin beban, replica turun ke 2 setelah ~60 detik
-kubectl delete -f .\loadtest\loadgen.yaml
+- Stack: **kube-prometheus-stack** (ns `monitoring`), di-deploy Argo CD dari [`argocd/monitoring.yaml`](argocd/monitoring.yaml).
+- Prometheus scrape `simple-api` lewat [`k8s/servicemonitor.yaml`](k8s/servicemonitor.yaml).
+- Grafana → folder **simple-app** → dashboard **simple-api**: trafik, latency, error, HPA, CPU/RAM, volume Postgres.
+- Dashboard bawaan (node, pod, PVC, dll) ada di folder **General**.
+
+## Setup manual (sekali aja, nggak lewat Git)
+
+```powershell
+kubectl apply -f argocd/application.yaml          # app
+kubectl apply -f argocd/monitoring.yaml           # monitoring
+kubectl -n argocd patch configmap argocd-cm --type merge --patch-file argocd/argocd-cm-patch.yaml
+kubectl -n argocd rollout restart statefulset argocd-application-controller
+kubectl -n monitoring create secret generic grafana-admin --from-literal=admin-user=admin --from-literal=admin-password=<password>
 ```
 
 ## Catatan
 
 - Password Postgres plaintext di `k8s/postgres.yaml` — **cuma buat lab**.
-- PVC Postgres = volume Civo berbayar. Sebelum hapus cluster: hapus Application Argo CD lalu `kubectl -n simple-app delete pvc --all`.
-- Image GHCR harus **public** (atau pasang `imagePullSecret`) supaya cluster bisa pull.
+- Image GHCR harus **public** biar cluster bisa pull.
+- Data Prometheus & dashboard yang dibikin lewat UI Grafana **hilang kalau pod restart** (belum pakai PVC). Simpan dashboard di `k8s/dashboards/`.
+- Sebelum hapus cluster: hapus PVC (`kubectl -n simple-app delete pvc --all`) biar volume Civo nggak nyangkut & ditagih.
