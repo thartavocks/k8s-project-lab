@@ -1,0 +1,59 @@
+# Values buat Helm chart kube-prometheus-stack (versi di-pin di argocd/monitoring.yaml).
+# Cuma nulis yang BEDA dari default — sisanya pakai default chart.
+# Liat semua opsi: helm show values prometheus-community/kube-prometheus-stack --version <versi>
+
+# Nama resource jadi pendek: kps-grafana, kps-prometheus, dst.
+fullnameOverride: kps
+
+# --- Komponen control plane ---
+# Di k3s (Civo), controller-manager, scheduler, etcd, dan kube-proxy jalan di dalam
+# satu binary k3s dan nggak bisa di-scrape. Kalau dibiarin nyala, target-nya merah
+# dan alert-nya bunyi terus. Jadi dimatiin.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# --- Prometheus (pengumpul + penyimpan metrics) ---
+prometheus:
+  prometheusSpec:
+    retention: 3d          # simpan data 3 hari (default 10d) — hemat RAM/disk buat lab
+    # Default-nya Prometheus cuma baca ServiceMonitor/PodMonitor/rule yang punya label
+    # release chart ini. Diset false biar nanti bisa monitor app sendiri (simple-api)
+    # tanpa harus nempel label khusus.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
+    # Tanpa storageSpec = data disimpan di emptyDir (hilang kalau pod Prometheus restart).
+    # Buat lab cukup. Mau permanen: tambah storageSpec + PVC (volume Civo berbayar).
+
+# --- Alertmanager (kirim notif alert) ---
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+# --- Grafana (dashboard) ---
+# adminPassword sengaja nggak diset: chart bikin password random di Secret "kps-grafana".
+grafana:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
