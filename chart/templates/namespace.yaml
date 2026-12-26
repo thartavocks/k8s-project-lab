@@ -1,0 +1,12 @@
+{{/*
+Biasanya chart Helm nggak bikin namespace sendiri.
+Di sini tetap ada karena namespace ini sebelumnya dikelola Argo CD (dari k8s/):
+kalau dihapus dari manifest, "prune: true" bakal ngehapus namespace
+beserta SEMUA isinya (termasuk volume Postgres).
+*/}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    {{- include "simple-app.labels" . | nindent 4 }}

@@ -1,0 +1,81 @@
+{{- $pg := .Values.postgres }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $pg.name }}-secret
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "simple-app.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  POSTGRES_USER: {{ $pg.user | quote }}
+  POSTGRES_PASSWORD: {{ $pg.password | quote }}
+  POSTGRES_DB: {{ $pg.database | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $pg.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "simple-app.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: {{ $pg.name }}
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# selector & volumeClaimTemplates StatefulSet itu immutable:
+# sengaja dibikin sama persis kayak versi k8s/ biar PVC + data lama tetap dipakai.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $pg.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "simple-app.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $pg.name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ $pg.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $pg.name }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ $pg.image }}
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: {{ $pg.name }}-secret
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ $pg.storage }}

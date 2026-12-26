@@ -1,0 +1,28 @@
+# Load generator buat ngetes HPA. BUKAN bagian dari chart / Argo CD.
+# Apply manual:  kubectl apply -f loadtest/loadgen.yaml
+# Hapus:         kubectl delete -f loadtest/loadgen.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: simple-app
+spec:
+  replicas: 3   # tambah kalau CPU belum naik
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loadgen
+          image: busybox:1.36
+          command: ["/bin/sh", "-c"]
+          args:
+            - while true; do wget -q -O /dev/null http://simple-api/; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi

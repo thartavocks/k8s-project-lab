@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.api.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "simple-app.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: {{ .Values.api.name }}
+  ports:
+    - port: 80
+      targetPort: {{ .Values.api.port }}

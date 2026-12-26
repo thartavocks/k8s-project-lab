@@ -1,0 +1,8 @@
+apiVersion: v2
+name: simple-app
+description: Todo API (Node.js) + Postgres, dengan HPA
+type: application
+# versi chart (naikin kalau struktur template berubah)
+version: 0.1.0
+# versi app-nya (info aja; image tag yang beneran ada di values.yaml)
+appVersion: "v2"

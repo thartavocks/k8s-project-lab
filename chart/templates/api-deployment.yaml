@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.api.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "simple-app.labels" . | nindent 4 }}
+spec:
+  {{- /* Kalau HPA aktif, jumlah replica diatur HPA, jadi field ini nggak ditulis.
+         Kalau ditulis, Argo CD bakal terus "ngelawan" HPA (balikin ke angka ini). */}}
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app: {{ .Values.api.name }}   # immutable, jangan diubah
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.api.name }}
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.api.port }}
+          env:
+            - name: APP_VERSION
+              value: {{ .Values.api.appVersion | quote }}
+            - name: PORT
+              value: {{ .Values.api.port | quote }}
+            - name: PGHOST
+              value: {{ .Values.postgres.name }}
+            - name: PGPORT
+              value: "5432"
+            {{- range $envName, $key := dict "PGUSER" "POSTGRES_USER" "PGPASSWORD" "POSTGRES_PASSWORD" "PGDATABASE" "POSTGRES_DB" }}
+            - name: {{ $envName }}
+              valueFrom:
+                secretKeyRef: { name: {{ $.Values.postgres.name }}-secret, key: {{ $key }} }
+            {{- end }}
+          livenessProbe:
+            httpGet: { path: /livez, port: {{ .Values.api.port }} }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /healthz, port: {{ .Values.api.port }} }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}

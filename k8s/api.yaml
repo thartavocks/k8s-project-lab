@@ -3,7 +3,8 @@ kind: Deployment
 metadata:
   name: simple-api
 spec:
-  replicas: 20
+  # replicas sengaja nggak ditulis: jumlah pod diatur HPA (k8s/hpa.yaml).
+  # Kalau ditulis, Argo CD (selfHeal) bakal rebutan sama HPA.
   selector:
     matchLabels:
       app: simple-api

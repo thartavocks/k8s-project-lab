@@ -1,0 +1,25 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: simple-api
+spec:
+  # Deployment mana yang di-scale
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: simple-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          # rata-rata CPU pod > 50% dari requests.cpu (50m) -> tambah pod
+          # 50% x 50m = 25m per pod
+          averageUtilization: 50
+  behavior:
+    scaleDown:
+      # default 300 detik; dipercepat biar enak diamati di lab
+      stabilizationWindowSeconds: 60
