@@ -9,8 +9,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # buat commit update tag ke k8s/kustomization.yaml
-  packages: write   # buat push image ke GHCR
+  contents: write         # buat commit update tag ke k8s/kustomization.yaml
+  packages: write         # buat push image ke GHCR
+  security-events: write  # buat upload hasil scan image ke tab Security
 
 jobs:
   build:
@@ -40,6 +41,32 @@ jobs:
             ${{ env.IMAGE }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Security: scan image yang barusan di-build (MODE LAPOR: exit-code 0, nggak ngeblok deploy).
+      # Nanti mode blokir: exit-code "1" + severity CRITICAL,HIGH, dan pindahin
+      # scan ini SEBELUM push (build pakai load: true dulu).
+      - name: Scan image (tabel di log)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          format: table
+          exit-code: "0"
+
+      - name: Scan image (SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          format: sarif
+          output: trivy-image.sarif
+          exit-code: "0"
+
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
 
       # GitOps: update tag image di manifest -> Argo CD yang deploy
       - name: Update image tag di kustomization

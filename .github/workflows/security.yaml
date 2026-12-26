@@ -1,0 +1,159 @@
+name: Security scan
+
+# MODE LAPOR: semua scanner pakai exit-code 0 / no-fail -> workflow tetap hijau.
+# Temuan dilihat di: tab Security -> Code scanning (hasil SARIF), dan di log tiap job.
+# Nanti mau mode blokir: ganti exit-code jadi 1 (dan severity CRITICAL,HIGH).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 1 * * 1"   # tiap Senin 01:00 UTC (08:00 WIB): CVE baru muncul terus walau kode nggak berubah
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # buat upload SARIF ke tab Security
+
+env:
+  TRIVY_VERSION: v0.77.0
+
+jobs:
+  # 1. Secret scanning: password / token / kubeconfig yang ke-commit (termasuk di history)
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # ambil seluruh history, bukan cuma commit terakhir
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            | tar -xz gitleaks
+      - name: Scan
+        run: ./gitleaks git --redact -v --exit-code 0 --report-format sarif --report-path gitleaks.sarif .
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+  # 2. Dependency scan (SCA): CVE di library npm
+  dependencies:
+    name: Dependencies (trivy fs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Trivy butuh lockfile buat tau versi persis tiap library.
+      # Repo ini belum commit package-lock.json, jadi dibikin dulu di CI.
+      - name: Generate package-lock.json
+        working-directory: app
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Scan (tabel di log)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          format: table
+          exit-code: "0"
+      - name: Scan (SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          format: sarif
+          output: trivy-deps.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-deps.sarif
+          category: trivy-dependencies
+
+  # 3. IaC scan: misconfig di manifest k8s, Helm chart, dan Dockerfile
+  config:
+    name: Config / IaC (trivy config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan (tabel di log)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: .
+          format: table
+          exit-code: "0"
+      - name: Scan (SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: .
+          format: sarif
+          output: trivy-config.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-config.sarif
+          category: trivy-config
+
+  # 4. Dockerfile lint: best practice penulisan Dockerfile
+  dockerfile:
+    name: Dockerfile (hadolint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: app/Dockerfile
+          format: sarif
+          output-file: hadolint.sarif
+          no-fail: true
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: hadolint.sarif
+          category: hadolint
+
+  # 5. Image scan: image yang LAGI di-deploy (tag dari k8s/kustomization.yaml)
+  #    Jalan juga tiap Senin -> ketahuan kalau ada CVE baru di image yang udah jalan.
+  deployed-image:
+    name: Deployed image (trivy image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambil image yang lagi di-deploy
+        run: |
+          NAME=$(awk '/newName:/ {print $2}' k8s/kustomization.yaml)
+          TAG=$(awk '/newTag:/ {print $2}' k8s/kustomization.yaml)
+          echo "IMAGE_REF=${NAME}:${TAG}" >> "$GITHUB_ENV"
+          echo "Scan: ${NAME}:${TAG}"
+      - name: Scan (tabel di log)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.IMAGE_REF }}
+          format: table
+          exit-code: "0"
+      - name: Scan (SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.IMAGE_REF }}
+          format: sarif
+          output: trivy-image.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
