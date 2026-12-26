@@ -1,0 +1,23 @@
+# Manifest tambahan monitoring (di luar Helm chart), di-deploy Argo CD
+# lewat app kube-prometheus-stack (argocd/monitoring.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+resources:
+  - servicemonitor-simple-api.yaml
+  - probe-simple-api.yaml
+
+# Dashboard Grafana: file JSON -> ConfigMap berlabel grafana_dashboard=1.
+# Sidecar Grafana nemuin ConfigMap ini dan load otomatis ke folder "simple-app".
+configMapGenerator:
+  - name: grafana-dashboard-simple-api
+    files:
+      - dashboards/simple-api.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: simple-app

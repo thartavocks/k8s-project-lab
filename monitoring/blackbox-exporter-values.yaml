@@ -1,0 +1,9 @@
+# Values buat Helm chart prometheus-blackbox-exporter (versi di-pin di argocd/monitoring.yaml).
+# Blackbox exporter = "pengunjung robot": nembak URL, lapor UP/DOWN, status code, dan waktu respon.
+# Module default "http_2xx" (UP kalau respon HTTP 2xx) udah cukup, jadi config nggak diubah.
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 64Mi

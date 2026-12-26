@@ -1,10 +1,13 @@
 # Argo CD Application buat kube-prometheus-stack (Prometheus + Grafana + Alertmanager).
 # Apply manual:  kubectl apply -f argocd/monitoring.yaml
 #
-# Pakai 2 source (multi-source):
-#   1. Helm chart dari repo resmi prometheus-community (versi di-pin)
-#   2. Repo Git lo sendiri, cuma buat ngambil file values (ref: values)
-# Jadi: chart-nya punya orang, setelannya punya lo (di Git).
+# Pakai 3 source (multi-source):
+#   1. Helm chart kube-prometheus-stack (Prometheus + Grafana + Alertmanager)
+#   2. Helm chart prometheus-blackbox-exporter (ngecek endpoint UP/DOWN)
+#   3. Repo Git lo sendiri:
+#      - ref: values  -> sumber file values buat chart 1 & 2
+#      - path: monitoring/manifests -> ServiceMonitor, Probe, dashboard Grafana
+# Jadi: chart-nya punya orang, setelan + dashboard-nya punya lo (di Git).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -20,9 +23,17 @@ spec:
         releaseName: kps
         valueFiles:
           - $values/monitoring/kube-prometheus-stack-values.yaml
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: prometheus-blackbox-exporter
+      targetRevision: 12.1.1
+      helm:
+        releaseName: blackbox
+        valueFiles:
+          - $values/monitoring/blackbox-exporter-values.yaml
     - repoURL: https://github.com/thartavocks/simple-app.git
       targetRevision: main
       ref: values
+      path: monitoring/manifests
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

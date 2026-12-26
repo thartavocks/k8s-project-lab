@@ -1,0 +1,165 @@
+{
+  "title": "simple-api - Health",
+  "uid": "simple-api-health",
+  "description": "Apakah app hidup & bisa diakses? Status tiap endpoint, waktu respon, uptime, error.",
+  "tags": ["simple-app", "health"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [
+      { "name": "datasource", "label": "Data source", "type": "datasource", "query": "prometheus", "current": {}, "hide": 0 }
+    ]
+  },
+  "panels": [
+    { "type": "row", "title": "Status app", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 100, "panels": [] },
+    {
+      "id": 1, "type": "stat", "title": "Status app",
+      "description": "UP kalau SEMUA endpoint yang dicek balikin HTTP 2xx",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [ { "type": "value", "options": {
+            "0": { "text": "DOWN", "color": "red" },
+            "1": { "text": "UP", "color": "green" } } } ],
+          "noValue": "NO DATA",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
+        }, "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none", "textMode": "value" },
+      "targets": [ { "refId": "A", "instant": true, "expr": "min(probe_success{job=\"simple-api-endpoints\"})" } ]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Endpoint UP",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none", "textMode": "value_and_name" },
+      "targets": [
+        { "refId": "A", "instant": true, "legendFormat": "UP", "expr": "sum(probe_success{job=\"simple-api-endpoints\"})" },
+        { "refId": "B", "instant": true, "legendFormat": "dicek", "expr": "count(probe_success{job=\"simple-api-endpoints\"})" }
+      ]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Uptime 24 jam",
+      "description": "Persentase waktu semua endpoint UP dalam 24 jam terakhir",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null }, { "color": "orange", "value": 0.95 }, { "color": "green", "value": 0.99 } ] }
+        }, "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "targets": [ { "refId": "A", "instant": true, "expr": "avg(avg_over_time(probe_success{job=\"simple-api-endpoints\"}[24h]))" } ]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Pod siap",
+      "description": "Pod API yang Ready, dan status Postgres",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none", "textMode": "value_and_name" },
+      "targets": [
+        { "refId": "A", "instant": true, "legendFormat": "API", "expr": "kube_deployment_status_replicas_available{namespace=\"simple-app\", deployment=\"simple-api\"}" },
+        { "refId": "B", "instant": true, "legendFormat": "Postgres", "expr": "kube_statefulset_status_replicas_ready{namespace=\"simple-app\", statefulset=\"postgres\"}" }
+      ]
+    },
+
+    { "type": "row", "title": "Per endpoint (dicek blackbox tiap 30 detik)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 }, "id": 101, "panels": [] },
+    {
+      "id": 5, "type": "table", "title": "Status endpoint sekarang",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "targets": [
+        { "refId": "A", "instant": true, "format": "table", "expr": "label_replace(probe_success{job=\"simple-api-endpoints\"}, \"endpoint\", \"$1\", \"instance\", \"https?://[^/]+(/.*)\")" },
+        { "refId": "B", "instant": true, "format": "table", "expr": "label_replace(probe_http_status_code{job=\"simple-api-endpoints\"}, \"endpoint\", \"$1\", \"instance\", \"https?://[^/]+(/.*)\")" },
+        { "refId": "C", "instant": true, "format": "table", "expr": "label_replace(probe_duration_seconds{job=\"simple-api-endpoints\"}, \"endpoint\", \"$1\", \"instance\", \"https?://[^/]+(/.*)\")" },
+        { "refId": "D", "instant": true, "format": "table", "expr": "label_replace(avg_over_time(probe_success{job=\"simple-api-endpoints\"}[24h]), \"endpoint\", \"$1\", \"instance\", \"https?://[^/]+(/.*)\")" }
+      ],
+      "transformations": [
+        { "id": "merge", "options": {} },
+        { "id": "filterFieldsByName", "options": { "include": { "names": ["endpoint", "Value #A", "Value #B", "Value #C", "Value #D"] } } },
+        { "id": "organize", "options": { "renameByName": {
+          "endpoint": "Endpoint", "Value #A": "Status", "Value #B": "HTTP", "Value #C": "Waktu respon", "Value #D": "Uptime 24j" } } },
+        { "id": "sortBy", "options": { "sort": [ { "field": "Endpoint" } ] } }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Status" }, "properties": [
+            { "id": "mappings", "value": [ { "type": "value", "options": {
+              "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ] },
+            { "id": "custom.cellOptions", "value": { "type": "color-background" } } ] },
+          { "matcher": { "id": "byName", "options": "Waktu respon" }, "properties": [ { "id": "unit", "value": "s" }, { "id": "decimals", "value": 3 } ] },
+          { "matcher": { "id": "byName", "options": "Uptime 24j" }, "properties": [ { "id": "unit", "value": "percentunit" }, { "id": "decimals", "value": 2 } ] }
+        ]
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 6, "type": "state-timeline", "title": "Riwayat UP / DOWN",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [ { "type": "value", "options": {
+            "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ],
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
+        }, "overrides": []
+      },
+      "options": { "showValue": "never", "legend": { "showLegend": false } },
+      "targets": [ { "refId": "A", "legendFormat": "{{endpoint}}", "expr": "label_replace(probe_success{job=\"simple-api-endpoints\"}, \"endpoint\", \"$1\", \"instance\", \"https?://[^/]+(/.*)\")" } ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Waktu respon per endpoint",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 15 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "max"] } },
+      "targets": [ { "refId": "A", "legendFormat": "{{endpoint}}", "expr": "label_replace(probe_duration_seconds{job=\"simple-api-endpoints\"}, \"endpoint\", \"$1\", \"instance\", \"https?://[^/]+(/.*)\")" } ]
+    },
+
+    { "type": "row", "title": "Trafik per endpoint (dari /metrics app, termasuk POST/PATCH/DELETE)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 }, "id": 102, "panels": [] },
+    {
+      "id": 8, "type": "timeseries", "title": "Request / detik per endpoint",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull"] } },
+      "targets": [ { "refId": "A", "legendFormat": "{{method}} {{route}}", "expr": "sum by (method, route) (rate(http_request_duration_seconds_count{namespace=\"simple-app\"}[5m]))" } ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Error per endpoint (4xx / 5xx)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "fieldConfig": { "defaults": { "unit": "reqps", "noValue": "0 (nggak ada error)" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull"] } },
+      "targets": [ { "refId": "A", "legendFormat": "{{status}} {{method}} {{route}}", "expr": "sum by (status, method, route) (rate(http_request_duration_seconds_count{namespace=\"simple-app\", status=~\"4..|5..\"}[5m])) > 0" } ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Latency p95 per endpoint",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull"] } },
+      "targets": [ { "refId": "A", "legendFormat": "{{method}} {{route}}", "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(http_request_duration_seconds_bucket{namespace=\"simple-app\"}[5m])))" } ]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Restart container (1 jam terakhir)",
+      "description": "Kalau naik terus = app crash berulang (CrashLoopBackOff)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [ { "refId": "A", "legendFormat": "{{container}}", "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"simple-app\"}[1h]))" } ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# ServiceMonitor = "tolong scrape /metrics Service ini" buat Prometheus Operator.
+# Disimpan di ns monitoring, tapi nunjuk Service di ns simple-app.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: simple-api
+spec:
+  namespaceSelector:
+    matchNames:
+      - simple-app
+  selector:
+    matchLabels:
+      app: simple-api      # label di metadata Service simple-api (k8s/api.yaml)
+  endpoints:
+    - port: http           # nama port di Service
+      path: /metrics
+      interval: 15s

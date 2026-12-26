@@ -1,0 +1,26 @@
+# Probe = "tolong cek URL ini tiap 30 detik" buat Prometheus Operator.
+# Prometheus nyuruh blackbox-exporter nembak tiap URL, hasilnya jadi metric:
+#   probe_success (1 = UP, 0 = DOWN), probe_http_status_code, probe_duration_seconds
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: simple-api-endpoints
+spec:
+  jobName: simple-api-endpoints
+  interval: 30s
+  module: http_2xx
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115
+  targets:
+    staticConfig:
+      # Cuma endpoint GET. POST/PATCH/DELETE nggak di-probe biar nggak bikin/hapus data;
+      # endpoint itu tetap kepantau dari metric app (panel "Trafik per endpoint").
+      # Dicek lewat Service di dalam cluster. Nanti kalau udah ada Ingress,
+      # tambahin URL publik di sini buat ngecek "bisa diakses dari internet".
+      static:
+        - http://simple-api.simple-app.svc/
+        - http://simple-api.simple-app.svc/healthz
+        - http://simple-api.simple-app.svc/livez
+        - http://simple-api.simple-app.svc/todos
+        - http://simple-api.simple-app.svc/stats
+        - http://simple-api.simple-app.svc/metrics

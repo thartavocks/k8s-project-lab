@@ -8,20 +8,7 @@ resources:
   - postgres.yaml
   - api.yaml
   - hpa.yaml
-  - servicemonitor.yaml
-
-# Dashboard Grafana: file JSON -> ConfigMap. Sidecar Grafana (ns monitoring) nyari
-# ConfigMap berlabel grafana_dashboard=1 di semua namespace, terus load otomatis.
-configMapGenerator:
-  - name: grafana-dashboard-simple-api
-    files:
-      - dashboards/simple-api.json
-    options:
-      disableNameSuffixHash: true
-      labels:
-        grafana_dashboard: "1"
-      annotations:
-        grafana_folder: simple-app   # nama folder di Grafana
+# ServiceMonitor, Probe, dan dashboard Grafana ada di monitoring/manifests/
 
 # Dua baris newName/newTag di bawah di-update otomatis sama GitHub Actions.
 # Jangan ubah format barisnya (CI pakai sed).
