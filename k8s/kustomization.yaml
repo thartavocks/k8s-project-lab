@@ -14,5 +14,5 @@ resources:
 # Jangan ubah format barisnya (CI pakai sed).
 images:
   - name: simple-api
-    newName: ghcr.io/thartavocks/simple-app
-    newTag: sha-93ab73b
+    newName: ghcr.io/thartavocks/k8s-project-lab
+    newTag: sha-49ae3ce
