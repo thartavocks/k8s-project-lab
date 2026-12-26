@@ -49,8 +49,15 @@ alertmanager:
         memory: 128Mi
 
 # --- Grafana (dashboard) ---
-# adminPassword sengaja nggak diset: chart bikin password random di Secret "kps-grafana".
 grafana:
+  # Login admin diambil dari Secret buatan sendiri (password-nya NGGAK disimpan di Git).
+  # Secret harus dibikin manual DULUAN di ns monitoring:
+  #   kubectl -n monitoring create secret generic grafana-admin \
+  #     --from-literal=admin-user=admin --from-literal=admin-password=<password>
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   resources:
     requests:
       cpu: 50m
