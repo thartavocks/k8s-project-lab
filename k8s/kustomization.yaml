@@ -15,4 +15,4 @@ resources:
 images:
   - name: simple-api
     newName: ghcr.io/thartavocks/simple-app
-    newTag: sha-f08e336
+    newTag: sha-b74f2dd
