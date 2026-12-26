@@ -55,7 +55,6 @@ monitoring/
 argocd/                 Definisi Application Argo CD + patch polling
 .github/workflows/      ci.yaml (build & deploy) · security.yaml (scan)
 loadtest/               Load generator buat tes HPA (manual)
-chart/                  WIP: versi Helm chart app (belum dipakai)
 ```
 
 ## Alur kerja
