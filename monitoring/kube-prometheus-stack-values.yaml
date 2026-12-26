@@ -58,6 +58,13 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
+  # Dashboard dari ConfigMap bisa masuk folder sesuai annotation "grafana_folder".
+  # ConfigMap tanpa annotation (dashboard bawaan chart) tetap di folder General.
+  sidecar:
+    dashboards:
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
   resources:
     requests:
       cpu: 50m

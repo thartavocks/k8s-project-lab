@@ -1,0 +1,221 @@
+{
+  "title": "simple-api",
+  "uid": "simple-api",
+  "description": "Trafik, latency, error, HPA, dan resource simple-api",
+  "tags": ["simple-app"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row", "title": "Ringkasan", "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 100, "panels": []
+    },
+    {
+      "id": 1, "type": "stat", "title": "Request / detik",
+      "description": "Trafik user (tanpa /metrics, /healthz, /livez)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "reqps", "decimals": 1 }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "area" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(http_request_duration_seconds_count{namespace=\"simple-app\", route!~\"/metrics|/healthz|/livez\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Latency p95",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s", "decimals": 3,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "green", "value": null }, { "color": "orange", "value": 0.1 }, { "color": "red", "value": 0.5 }
+          ] }
+        }, "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "area" },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"simple-app\", route!~\"/metrics|/healthz|/livez\"}[1m])))" }
+      ]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Error rate (5xx)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "green", "value": null }, { "color": "orange", "value": 0.01 }, { "color": "red", "value": 0.05 }
+          ] }
+        }, "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "area" },
+      "targets": [
+        { "refId": "A", "expr": "(sum(rate(http_request_duration_seconds_count{namespace=\"simple-app\", status=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_request_duration_seconds_count{namespace=\"simple-app\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Replica (HPA)",
+      "description": "Jumlah pod sekarang / maksimal HPA",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 0 }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "area", "textMode": "value_and_name" },
+      "targets": [
+        { "refId": "A", "legendFormat": "sekarang", "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\"}" },
+        { "refId": "B", "legendFormat": "max", "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\"}" }
+      ]
+    },
+    {
+      "type": "row", "title": "Trafik & latency", "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 }, "id": 101, "panels": []
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Request / detik per route",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "max"] } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{method}} {{route}}", "expr": "sum by (method, route) (rate(http_request_duration_seconds_count{namespace=\"simple-app\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Request / detik per pod (load balancing)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (rate(http_request_duration_seconds_count{namespace=\"simple-app\", route!~\"/metrics|/healthz|/livez\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Latency p50 / p95 / p99",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"simple-app\", route!~\"/metrics|/healthz|/livez\"}[1m])))" },
+        { "refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"simple-app\", route!~\"/metrics|/healthz|/livez\"}[1m])))" },
+        { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"simple-app\", route!~\"/metrics|/healthz|/livez\"}[1m])))" }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Request / detik per status code",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{status}}", "expr": "sum by (status) (rate(http_request_duration_seconds_count{namespace=\"simple-app\"}[1m]))" }
+      ]
+    },
+    {
+      "type": "row", "title": "Autoscaling & resource", "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 }, "id": 102, "panels": []
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "HPA: replica",
+      "description": "desired = keputusan HPA, current = pod yang ada sekarang",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "current", "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\"}" },
+        { "refId": "B", "legendFormat": "desired", "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\"}" },
+        { "refId": "C", "legendFormat": "min", "expr": "kube_horizontalpodautoscaler_spec_min_replicas{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\"}" },
+        { "refId": "D", "legendFormat": "max", "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\"}" }
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "HPA: rata-rata CPU vs target",
+      "description": "Persen dari requests.cpu (sama kayak angka TARGETS di kubectl get hpa)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "CPU rata-rata", "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"simple-app\", container=\"api\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"simple-app\", container=\"api\", resource=\"cpu\"})" },
+        { "refId": "B", "legendFormat": "target", "expr": "kube_horizontalpodautoscaler_spec_target_metric{namespace=\"simple-app\", horizontalpodautoscaler=\"simple-api\", metric_name=\"cpu\"}" }
+      ]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "CPU per pod",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "fieldConfig": { "defaults": { "unit": "cores" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"simple-app\", container=\"api\"}[2m]))" }
+      ]
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Memory per pod",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"simple-app\", container=\"api\"})" }
+      ]
+    },
+    {
+      "type": "row", "title": "Postgres", "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 40 }, "id": 103, "panels": []
+    },
+    {
+      "id": 13, "type": "gauge", "title": "Volume Postgres terpakai",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 7, "w": 6, "x": 0, "y": 41 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "min": 0, "max": 1,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "green", "value": null }, { "color": "orange", "value": 0.7 }, { "color": "red", "value": 0.9 }
+          ] }
+        }, "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "refId": "A", "expr": "kubelet_volume_stats_used_bytes{namespace=\"simple-app\", persistentvolumeclaim=\"data-postgres-0\"} / kubelet_volume_stats_capacity_bytes{namespace=\"simple-app\", persistentvolumeclaim=\"data-postgres-0\"}" }
+      ]
+    },
+    {
+      "id": 14, "type": "timeseries", "title": "CPU & memory Postgres",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 7, "w": 18, "x": 6, "y": 41 },
+      "fieldConfig": {
+        "defaults": { "unit": "cores" },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "memory" }, "properties": [
+            { "id": "unit", "value": "bytes" }, { "id": "custom.axisPlacement", "value": "right" }
+          ] }
+        ]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "cpu", "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"simple-app\", pod=\"postgres-0\", container=\"postgres\"}[2m]))" },
+        { "refId": "B", "legendFormat": "memory", "expr": "sum(container_memory_working_set_bytes{namespace=\"simple-app\", pod=\"postgres-0\", container=\"postgres\"})" }
+      ]
+    }
+  ]
+}
