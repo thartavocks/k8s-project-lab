@@ -30,7 +30,7 @@ spec:
         releaseName: blackbox
         valueFiles:
           - $values/monitoring/blackbox-exporter-values.yaml
-    - repoURL: https://github.com/thartavocks/simple-app.git
+    - repoURL: https://github.com/thartavocks/k8s-project-lab.git
       targetRevision: main
       ref: values
       path: monitoring/manifests

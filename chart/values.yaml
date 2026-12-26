@@ -6,7 +6,7 @@
 image:
   # Dua baris di bawah di-update otomatis sama GitHub Actions (pakai sed).
   # Jangan ubah indentasi / nama key-nya.
-  repository: ghcr.io/thartavocks/simple-app
+  repository: ghcr.io/thartavocks/k8s-project-lab
   tag: sha-f08e336
   pullPolicy: IfNotPresent
 
