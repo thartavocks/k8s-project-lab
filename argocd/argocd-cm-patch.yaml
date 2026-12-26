@@ -1,0 +1,12 @@
+# Patch ConfigMap argocd-cm: Argo CD cek repo Git tiap ~1 menit (default 120s + jitter).
+# Apply manual (ConfigMap ini nggak dikelola Argo CD dari Git):
+#   kubectl -n argocd patch configmap argocd-cm --type merge --patch-file argocd/argocd-cm-patch.yaml
+#   kubectl -n argocd rollout restart statefulset argocd-application-controller
+#
+# Buat lab aja. Makin pendek = makin sering request ke GitHub (bisa kena rate limit
+# kalau app-nya banyak). Solusi production: webhook GitHub -> Argo CD.
+data:
+  timeout.reconciliation: 60s
+  # jitter = tambahan waktu acak biar semua app nggak ngecek barengan.
+  # Diset 0 biar jedanya bisa ditebak pas belajar.
+  timeout.reconciliation.jitter: 0s
