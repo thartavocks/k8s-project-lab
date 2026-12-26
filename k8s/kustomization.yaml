@@ -28,4 +28,4 @@ configMapGenerator:
 images:
   - name: simple-api
     newName: ghcr.io/thartavocks/simple-app
-    newTag: sha-4676e71
+    newTag: sha-93ab73b
