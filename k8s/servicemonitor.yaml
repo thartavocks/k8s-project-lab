@@ -1,0 +1,15 @@
+# ServiceMonitor = "tolong scrape Service ini" buat Prometheus Operator.
+# Operator baca objek ini, terus otomatis nambahin target ke config Prometheus.
+# (CRD-nya dipasang sama kube-prometheus-stack di namespace monitoring.)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: simple-api
+spec:
+  selector:
+    matchLabels:
+      app: simple-api      # cocokin label di metadata Service simple-api
+  endpoints:
+    - port: http           # nama port di Service
+      path: /metrics
+      interval: 15s        # scrape tiap 15 detik

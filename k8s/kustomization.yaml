@@ -8,6 +8,7 @@ resources:
   - postgres.yaml
   - api.yaml
   - hpa.yaml
+  - servicemonitor.yaml
 
 # Dua baris newName/newTag di bawah di-update otomatis sama GitHub Actions.
 # Jangan ubah format barisnya (CI pakai sed).

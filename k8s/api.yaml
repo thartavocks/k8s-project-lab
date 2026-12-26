@@ -54,9 +54,12 @@ apiVersion: v1
 kind: Service
 metadata:
   name: simple-api
+  labels:
+    app: simple-api        # dipakai ServiceMonitor buat nemuin Service ini
 spec:
   selector:
     app: simple-api
   ports:
-    - port: 80
+    - name: http           # ServiceMonitor nunjuk port pakai NAMA, bukan angka
+      port: 80
       targetPort: 3000

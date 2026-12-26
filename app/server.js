@@ -1,5 +1,6 @@
 const express = require("express");
 const { Pool } = require("pg");
+const client = require("prom-client");
 
 // pg otomatis baca env: PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE
 const pool = new Pool();
@@ -8,6 +9,37 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
 const VERSION = process.env.APP_VERSION || "dev";
+
+// ---------- Prometheus metrics ----------
+// Metrics bawaan Node.js: CPU proses, memory heap, event loop lag, dll.
+client.collectDefaultMetrics();
+
+// Histogram = ngitung jumlah request + sebaran durasinya (buat latency p50/p95/p99).
+// Otomatis bikin http_request_duration_seconds_count / _sum / _bucket.
+const httpDuration = new client.Histogram({
+  name: "http_request_duration_seconds",
+  help: "Durasi HTTP request dalam detik",
+  labelNames: ["method", "route", "status"],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5],
+});
+
+// Middleware: catat tiap request setelah response selesai dikirim.
+app.use((req, res, next) => {
+  const end = httpDuration.startTimer();
+  res.on("finish", () => {
+    // pakai pola route ("/todos/:id"), bukan URL asli ("/todos/17"),
+    // biar jumlah kombinasi label nggak meledak (high cardinality)
+    const route = req.route ? req.route.path : "unmatched";
+    end({ method: req.method, route, status: res.statusCode });
+  });
+  next();
+});
+
+// Endpoint yang dibaca Prometheus tiap scrape
+app.get("/metrics", async (req, res) => {
+  res.set("Content-Type", client.register.contentType);
+  res.end(await client.register.metrics());
+});
 
 async function initDb(retries = 30) {
   for (let i = 1; i <= retries; i++) {
