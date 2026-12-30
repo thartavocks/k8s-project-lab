@@ -8,6 +8,7 @@ namespace: monitoring
 resources:
   - servicemonitor-simple-api.yaml
   - probe-simple-api.yaml
+  - probe-simple-api-public.yaml
 
 # Dashboard Grafana: file JSON -> ConfigMap berlabel grafana_dashboard=1.
 # Sidecar Grafana nemuin ConfigMap ini dan load otomatis ke folder "simple-app".

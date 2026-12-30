@@ -5,7 +5,7 @@
   "tags": ["simple-app", "health"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "30s",
   "time": { "from": "now-6h", "to": "now" },
   "templating": {
@@ -19,7 +19,7 @@
       "id": 1, "type": "stat", "title": "Status app",
       "description": "UP kalau SEMUA endpoint yang dicek balikin HTTP 2xx",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 1 },
       "fieldConfig": {
         "defaults": {
           "mappings": [ { "type": "value", "options": {
@@ -36,7 +36,7 @@
     {
       "id": 2, "type": "stat", "title": "Endpoint UP",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "gridPos": { "h": 5, "w": 5, "x": 4, "y": 1 },
       "fieldConfig": { "defaults": { "unit": "none", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
       "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none", "textMode": "value_and_name" },
       "targets": [
@@ -48,7 +48,7 @@
       "id": 3, "type": "stat", "title": "Uptime 24 jam",
       "description": "Persentase waktu semua endpoint UP dalam 24 jam terakhir",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+      "gridPos": { "h": 5, "w": 5, "x": 9, "y": 1 },
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit", "decimals": 2,
@@ -60,10 +60,28 @@
       "targets": [ { "refId": "A", "instant": true, "expr": "avg(avg_over_time(probe_success{job=\"simple-api-endpoints\"}[24h]))" } ]
     },
     {
+      "id": 12, "type": "stat", "title": "Akses publik",
+      "description": "Apakah /healthz bisa dibuka lewat IP publik (Ingress Traefik). Dicek blackbox tiap 30 detik.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 5, "w": 5, "x": 14, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [ { "type": "value", "options": {
+            "0": { "text": "DOWN", "color": "red" },
+            "1": { "text": "UP", "color": "green" } } } ],
+          "noValue": "NO DATA",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
+        }, "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none", "textMode": "value" },
+      "targets": [ { "refId": "A", "instant": true, "expr": "min(probe_success{job=\"simple-api-public\"})" } ]
+    },
+    {
       "id": 4, "type": "stat", "title": "Pod siap",
       "description": "Pod API yang Ready, dan status Postgres",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+      "gridPos": { "h": 5, "w": 5, "x": 19, "y": 1 },
       "fieldConfig": { "defaults": { "unit": "none", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
       "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none", "textMode": "value_and_name" },
       "targets": [

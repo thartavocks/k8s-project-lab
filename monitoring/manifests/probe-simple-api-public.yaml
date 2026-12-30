@@ -1,0 +1,20 @@
+# Cek dari "luar": apakah app bisa diakses lewat IP publik (Ingress Traefik).
+# Dipisah dari simple-api-endpoints biar:
+#   - "/healthz publik" nggak ketuker sama "/healthz internal" di dashboard
+#   - kalau Ingress/Traefik/node publik bermasalah, keliatan beda dari app-nya sendiri
+# Catatan: blackbox jalan di dalam cluster, jadi request-nya keluar lalu masuk lagi
+# lewat IP publik node. Ini ngetes jalur Traefik + IP publik, bukan dari internet beneran.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: simple-api-public
+spec:
+  jobName: simple-api-public
+  interval: 30s
+  module: http_2xx
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - http://49.128.191.14/healthz
